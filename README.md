@@ -88,6 +88,18 @@ You can also pipe input non-interactively (e.g., in PowerShell):
 
 ## Sample Outputs
 
+| Original | Grayscale |
+| --- | --- |
+| ![Original](input.bmp) | ![Grayscale](output_grayscale.bmp) |
+
+| Brightness | Thresholding |
+| --- | --- |
+| ![Brightness](output_brightness.bmp) | ![Thresholding](output_thresholding.bmp) |
+
+| Negative | Sobel |
+| --- | --- |
+| ![Negative](output_negative.bmp) | ![Sobel](output_sobel.bmp) |
+
 Generated from `input.bmp` (612×408, 24-bit BMP, 749,142 bytes):
 
 - `output_grayscale.bmp` — Grayscale conversion
