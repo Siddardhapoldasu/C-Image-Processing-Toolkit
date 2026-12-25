@@ -133,7 +133,8 @@ void saveBMP(const char *filename,
             fputc(0, file);
     }
 
-    if (ferror(file) || fclose(file) != 0) return;
+    int write_error = ferror(file);
+    if (fclose(file) != 0 || write_error) return;
 
     printf("Image saved as %s\n", filename);
 }
