@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <stdint.h>
+#include <limits.h>
 
 #define HEADER_SIZE 54
 
@@ -36,16 +37,12 @@ Image *readBMP(const char *filename,
         return NULL;
     }
 
-    int width = header[18] |
-               (header[19] << 8) |
-               (header[20] << 16) |
-               (header[21] << 24);
-
-    int height = header[22] |
-                (header[23] << 8) |
-                (header[24] << 16) |
-                (header[25] << 24);
-
+    if (header[0] != 'B' || header[1] != 'M') { fclose(file); return NULL; }
+    uint32_t w = (uint32_t)header[18] | (uint32_t)header[19]<<8 | (uint32_t)header[20]<<16 | (uint32_t)header[21]<<24;
+    uint32_t h = (uint32_t)header[22] | (uint32_t)header[23]<<8 | (uint32_t)header[24]<<16 | (uint32_t)header[25]<<24;
+    uint32_t offset = (uint32_t)header[10] | (uint32_t)header[11]<<8 | (uint32_t)header[12]<<16 | (uint32_t)header[13]<<24;
+    if (!w || !h || w > INT_MAX || h > INT_MAX || offset < HEADER_SIZE || (size_t)w > (size_t)INT_MAX / h || (size_t)w*h > SIZE_MAX / sizeof(Pixel)) { fclose(file); return NULL; }
+    int width = (int)w, height = (int)h;
     if (header[0] != 'B' || header[1] != 'M' ||
         header[28] != 24 || header[29] != 0 ||
         header[30] != 0 || header[31] != 0 ||
@@ -77,14 +74,9 @@ Image *readBMP(const char *filename,
         return NULL;
     }
 
-    int offset = header[10] |
-                 (header[11] << 8) |
-                 (header[12] << 16) |
-                 (header[13] << 24);
+    if (offset > LONG_MAX || fseek(file, (long)offset, SEEK_SET) != 0) { free(img->data); free(img); fclose(file); return NULL; }
 
-    fseek(file, offset, SEEK_SET);
-
-    int padding = (4 - (width * 3) % 4) % 4;
+    int padding = (4 - (width % 4) * 3 % 4) % 4;
 
     for (int y = 0; y < height; y++) {
 
@@ -120,17 +112,13 @@ void saveBMP(const char *filename,
         return;
     }
 
-    fwrite(header, 1, HEADER_SIZE, file);
+    if (fwrite(header, 1, HEADER_SIZE, file) != HEADER_SIZE) { fclose(file); return; }
 
-    int offset = header[10] |
-                 (header[11] << 8) |
-                 (header[12] << 16) |
-                 (header[13] << 24);
-
-    for (int i = HEADER_SIZE; i < offset; i++)
+    uint32_t offset = (uint32_t)header[10] | (uint32_t)header[11]<<8 | (uint32_t)header[12]<<16 | (uint32_t)header[13]<<24;
+    for (uint32_t i = HEADER_SIZE; i < offset; i++)
         fputc(0, file);
 
-    int padding = (4 - (img->width * 3) % 4) % 4;
+    int padding = (4 - (img->width % 4) * 3 % 4) % 4;
 
     for (int y = 0; y < img->height; y++) {
 
@@ -138,14 +126,14 @@ void saveBMP(const char *filename,
 
             Pixel p = img->data[y * img->width + x];
 
-            fwrite(&p, 3, 1, file);
+            if (fwrite(&p, 3, 1, file) != 1) { fclose(file); return; }
         }
 
         for (int i = 0; i < padding; i++)
             fputc(0, file);
     }
 
-    fclose(file);
+    if (ferror(file) || fclose(file) != 0) return;
 
     printf("Image saved as %s\n", filename);
 }
